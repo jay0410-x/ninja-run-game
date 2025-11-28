@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>忍者跑酷小遊戲</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      padding: 0;
+      margin: 0;
+    }
+
+    body {
+      background: #121212;
+      font-family: "Microsoft JhengHei", Arial, sans-serif;
+      color: #fff;
+      text-align: center;
+    }
+
+    h1 {
+      margin-top: 10px;
+      font-size: 22px;
+    }
+
+    #game-container {
+      width: 640px;
+      max-width: 100%;
+      margin: 20px auto;
+    }
+
+    #game {
+      width: 100%;
+      height: 260px;
+      background: linear-gradient(#4a90e2, #cbe9ff);
+      border-radius: 14px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 地板 */
+    #ground {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 60px;
+      background: #3e2723;
+    }
+
+    /* 忍者角色 */
+    #ninja {
+      position: absolute;
+      left: 80px;
+      bottom: 60px;
+      width: 40px;
+      height: 50px;
+      background: #111;
+      border-radius: 8px;
+      box-shadow: 0 0 0 2px #fff inset;
+    }
+
+    /* 忍者頭帶 */
+    #ninja::before {
+      content: "";
+      position: absolute;
+      top: 8px;
+      left: -4px;
+      width: 48px;
+      height: 8px;
+      background: #ff5252;
+      border-radius: 4px;
+    }
+
+    /* 忍者眼睛 */
+    #ninja::after {
+      content: "";
+      position: absolute;
+      top: 18px;
+      left: 10px;
+      width: 20px;
+      height: 4px;
+      background: #fff;
+      border-radius: 2px;
+    }
+
+    /* 地面障礙物 */
+    .obstacle {
+      position: absolute;
+      bottom: 60px;
+      width: 26px;
+      height: 46px;
+      background: #2e7d32;
+      border-radius: 6px;
+      box-shadow: 0 0 0 2px #a5d6a7 inset;
+    }
+
+    /* 空中手裏劍 */
+    .shuriken {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      background: #e0e0e0;
+      border-radius: 6px;
+      box-shadow: 0 0 0 2px #616161 inset;
+      transform: rotate(45deg);
+    }
+
+    .shuriken::before,
+    .shuriken::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 70%;
+      height: 4px;
+      background: #616161;
+      transform: translate(-50%, -50%) rotate(0deg);
+    }
+
+    .shuriken::after {
+      transform: translate(-50%, -50%) rotate(90deg);
+    }
+
+    /* 雲 */
+    .cloud {
+      position: absolute;
+      background: rgba(255,255,255,0.9);
+      border-radius: 40px;
+      box-shadow: 20px 10px 0 rgba(255,255,255,0.8),
+                  40px 0 0 rgba(255,255,255,0.7);
+      width: 60px;
+      height: 30px;
+      top: 40px;
+      opacity: 0.8;
+    }
+
+    #score {
+      margin-top: 8px;
+      font-size: 18px;
+    }
+
+    #hint {
+      font-size: 14px;
+      margin-top: 4px;
+      opacity: 0.8;
+    }
+
+    #overlay {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      color: #fff;
+      z-index: 10;
+    }
+
+    #overlay button {
+      margin-top: 10px;
+      padding: 8px 16px;
+      border-radius: 20px;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    #overlay .primary {
+      background: #ffca28;
+    }
+
+    #overlay .secondary {
+      background: #eeeeee;
+      margin-left: 6px;
+    }
+
+    @media (max-width: 480px) {
+      h1 {
+        font-size: 18px;
+      }
+      #hint {
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>忍者跑酷小遊戲</h1>
+  <div id="game-container">
+    <div id="game">
+      <div id="ground"></div>
+      <div id="ninja"></div>
+      <div id="overlay">
+        <div style="font-size:18px;">按「開始遊戲」或按空白鍵</div>
+        <div style="margin-top:4px;font-size:14px;">操作：空白鍵 / 點畫面 跳躍（可雙重跳）</div>
+        <div style="margin-top:4px;font-size:12px;">躲避綠色障礙物和空中的手裏劍</div>
+        <div style="margin-top:8px;">
+          <button class="primary" id="btn-start">開始遊戲</button>
+          <button class="secondary" id="btn-close">關閉提示</button>
+        </div>
+      </div>
+    </div>
+    <div id="score">分數：0</div>
+    <div id="hint">操作方式：按 <b>空白鍵</b> 或 <b>點擊畫面</b> 跳躍（可連續跳兩下）</div>
+  </div>
+
+  <script>
+    const game = document.getElementById("game");
+    const ninja = document.getElementById("ninja");
+    const scoreText = document.getElementById("score");
+    const overlay = document.getElementById("overlay");
+    const btnStart = document.getElementById("btn-start");
+    const btnClose = document.getElementById("btn-close");
+
+    let gameWidth = game.clientWidth;
+    let groundHeight = 60;
+
+    // 忍者狀態
+    let ninjaY = groundHeight;  // 角色腳底離底部高度
+    let velocityY = 0;
+    const gravity = -0.8;
+    const jumpPower = 14;
+    let jumpCount = 0;
+    let isGameRunning = false;
+
+    // 物件資料
+    let objects = [];   // 障礙物 & 手裏劍
+    let clouds = [];    // 雲
+    let lastObstacleTime = 0;
+    let lastShurikenTime = 0;
+    let lastCloudTime = 0;
+    let score = 0;
+    let lastFrameTime = performance.now();
+
+    function resetGame() {
+      // 重置基本狀態
+      ninjaY = groundHeight;
+      velocityY = 0;
+      jumpCount = 0;
+      objects.forEach(o => game.removeChild(o.el));
+      clouds.forEach(c => game.removeChild(c.el));
+      objects = [];
+      clouds = [];
+      score = 0;
+      scoreText.textContent = "分數：0";
+      isGameRunning = false;
+      overlay.style.display = "flex";
+      ninja.style.bottom = ninjaY + "px";
+    }
+
+    function startGame() {
+      if (isGameRunning) return;
+      overlay.style.display = "none";
+      isGameRunning = true;
+      lastFrameTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function endGame() {
+      isGameRunning = false;
+      alert("遊戲結束！你的分數：" + score);
+      resetGame();
+    }
+
+    function jump() {
+      if (!isGameRunning) {
+        startGame();
+        return;
+      }
+      if (jumpCount >= 2) return;  // 雙重跳上限
+      velocityY = jumpPower;
+      jumpCount++;
+    }
+
+    // 生成障礙物
+    function spawnObstacle() {
+      const el = document.createElement("div");
+      el.className = "obstacle";
+      game.appendChild(el);
+      const width = 26;
+      const height = 46;
+      const x = gameWidth + 10;
+      const y = groundHeight;
+
+      objects.push({
+        el,
+        x,
+        y,
+        width,
+        height,
+        type: "obstacle",
+        speed: 4 + Math.random() * 1.5
+      });
+
+      el.style.left = x + "px";
+      el.style.bottom = y + "px";
+    }
+
+    // 生成手裏劍
+    function spawnShuriken() {
+      const el = document.createElement("div");
+      el.className = "shuriken";
+      game.appendChild(el);
+      const size = 28;
+      const x = gameWidth + 10;
+      // 高度介於地面以上到天空中間
+      const y = groundHeight + 40 + Math.random() * 80;
+
+      objects.push({
+        el,
+        x,
+        y,
+        width: size,
+        height: size,
+        type: "shuriken",
+        speed: 6 + Math.random() * 2
+      });
+
+      el.style.left = x + "px";
+      el.style.bottom = y + "px";
+    }
+
+    // 生成雲
+    function spawnCloud() {
+      const el = document.createElement("div");
+      el.className = "cloud";
+      game.appendChild(el);
+      const width = 60;
+      const height = 30;
+      const x = gameWidth + 50;
+      const y = 120 + Math.random() * 60;
+
+      clouds.push({
+        el,
+        x,
+        y,
+        width,
+        height,
+        speed: 1 + Math.random() * 1.5
+      });
+
+      el.style.left = x + "px";
+      el.style.top = y + "px";
+    }
+
+    function gameLoop(timestamp) {
+      if (!isGameRunning) return;
+
+      const delta = timestamp - lastFrameTime;
+      lastFrameTime = timestamp;
+
+      gameWidth = game.clientWidth;
+
+      // 更新忍者
+      velocityY += gravity * (delta / 16.67); // 根據時間修正
+      ninjaY += velocityY;
+      if (ninjaY <= groundHeight) {
+        ninjaY = groundHeight;
+        velocityY = 0;
+        jumpCount = 0;
+      }
+      ninja.style.bottom = ninjaY + "px";
+
+      // 產生障礙物
+      if (timestamp - lastObstacleTime > 1000 + Math.random() * 1000) {
+        spawnObstacle();
+        lastObstacleTime = timestamp;
+      }
+
+      // 產生手裏劍
+      if (timestamp - lastShurikenTime > 2000 + Math.random() * 1200) {
+        spawnShuriken();
+        lastShurikenTime = timestamp;
+      }
+
+      // 產生雲
+      if (timestamp - lastCloudTime > 2500 + Math.random() * 2000) {
+        spawnCloud();
+        lastCloudTime = timestamp;
+      }
+
+      // 更新雲
+      clouds.forEach((c, idx) => {
+        c.x -= c.speed * (delta / 16.67);
+        c.el.style.left = c.x + "px";
+      });
+      // 移除離開畫面雲
+      clouds = clouds.filter(c => {
+        if (c.x < -100) {
+          game.removeChild(c.el);
+          return false;
+        }
+        return true;
+      });
+
+      // 更新障礙物與手裏劍、檢查碰撞
+      const ninjaRect = ninja.getBoundingClientRect();
+      objects.forEach(o => {
+        o.x -= o.speed * (delta / 16.67);
+        o.el.style.left = o.x + "px";
+      });
+
+      let survivedObjects = [];
+      objects.forEach(o => {
+        const rect = o.el.getBoundingClientRect();
+
+        // 碰撞判定：簡單矩形相交
+        const isHit =
+          rect.left < ninjaRect.right &&
+          rect.right > ninjaRect.left &&
+          rect.top < ninjaRect.bottom &&
+          rect.bottom > ninjaRect.top;
+
+        if (isHit) {
+          endGame();
+        } else if (rect.right < 0) {
+          // 飛過螢幕左側，加分
+          score++;
+          scoreText.textContent = "分數：" + score;
+          game.removeChild(o.el);
+        } else {
+          survivedObjects.push(o);
+        }
+      });
+      objects = survivedObjects;
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // 事件綁定
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.code === "ArrowUp") {
+        e.preventDefault();
+        jump();
+      }
+    });
+
+    game.addEventListener("click", () => {
+      jump();
+    });
+
+    btnStart.addEventListener("click", () => {
+      startGame();
+    });
+
+    btnClose.addEventListener("click", () => {
+      overlay.style.display = "none";
+    });
+
+    // 初始化
+    resetGame();
+  </script>
+</body>
+</html>
